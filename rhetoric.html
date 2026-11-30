@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>修辭偵探社</title>
 <script src="login.js"></script>
+<script src="report.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
@@ -457,6 +458,7 @@ function check(){
 }
 function result(){
   const n=run.list.length,p=n?run.ok/n:0;
+  if(n&&window.studyReport)studyReport({type:"score",quiz:"修辭偵探社",label:run.label||"",score:run.ok,total:n,wrong:run.wrong.map(q=>q.t+"："+(q.s||q.ask||"")).slice(0,40)});
   const byT={};run.wrong.forEach(q=>byT[q.t]=(byT[q.t]||0)+1);
   const weakest=Object.entries(byT).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
   $('app').innerHTML=`<section class="result"><p class="lead">${run.label}・辦了 ${n} 個案件</p><div class="score">${run.ok} / ${n}</div>

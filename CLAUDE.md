@@ -8,6 +8,7 @@
 
 - 登入：`login.js` 讓首頁先輸入密碼（只存加鹽 SHA-256 雜湊），其他頁沒登入會導回首頁；新增頁面要在 `<title>` 後加 `<script src="login.js"></script>`。
 - 入口：`index.html`（階段選擇），直接用瀏覽器開啟。新增階段時複製 `final.html` 改資料，並在 `index.html` 加一張卡。
+- 家長回報：`report.js` 把期末打勾與修辭／單字成績送到家長 Google 試算表（`parent-report/Code.gs` Apps Script，安裝見 `parent-report/說明.md`）；`ENDPOINT` 空白時不送。新頁面要回報就加 `<script src="report.js"></script>` 並呼叫 `studyReport({...})`。
 - 線上版：GitHub Pages https://chiaoro.github.io/study-2026/ ，push 到 `main` 後自動更新。
 
 ## 注意

@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>六上期末英文單字</title>
 <script src="login.js"></script>
+<script src="report.js"></script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap">
@@ -369,6 +370,7 @@ $('quitBtn').onclick=()=>{if(idx>0||answered){if(answered)idx++;queue=queue.slic
 
 function showResult(){
   const total=queue.length;
+  if(total&&window.studyReport)studyReport({type:"score",quiz:"六上英文期末單字",label:"",score:right,total,wrong:missed.map(w=>w.en+" "+w.zh).slice(0,60)});
   $('rScore').textContent=`${right} / ${total}`;
   const pct=total?right/total:0;
   $('rMsg').innerHTML=pct===1?'<span class="stamp good">全對，太棒了！</span>':pct>=.8?'很接近了！把下面的字再練一次。':'把下面的字多看幾次，再練一次錯的。';

@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>六上期末複習站</title>
 <script src="login.js"></script>
+<script src="report.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
@@ -53,6 +54,14 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--next);outline-offse
 .eyebrow{font-size:13px;letter-spacing:.12em;color:var(--muted);font-weight:500}
 .mast h1{font-size:clamp(32px,7vw,48px)}
 .mast p{color:var(--muted);max-width:36em}
+.total{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.total .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.total b{font-family:var(--f-display);font-size:20px}
+.total .num{font-size:15px;color:var(--muted)}
+.total .num strong{font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums}
+.total .bar{height:14px;border-radius:7px;background:var(--next-soft);overflow:hidden}
+.total .bar i{display:block;height:100%;background:var(--next);border-radius:7px;transition:width .3s}
+.total .left{font-size:14px;color:var(--muted)}
 
 /* 科目總覽卡 */
 .overview{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
@@ -146,6 +155,8 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--next);outline-offse
     <p>每一科都照著路線走：先讀重點筆記，再做互動測驗。完成一項就打勾，黃框標示的是你的下一步。期末的練習會陸續加進來。</p>
   </header>
 
+  <section class="total" id="total" aria-label="期末總進度"></section>
+
   <nav class="overview" id="overview" aria-label="各科進度"></nav>
 
   <div class="tabs-bar">
@@ -238,7 +249,19 @@ const bySubject=k=>ITEMS.filter(i=>i.s===k);
 const nextOf=k=>bySubject(k).find(i=>!done[i.id]);
 let filter=["chi","sci","hea","soc","eng"].includes(location.hash.slice(1))?location.hash.slice(1):"all";
 
+function snapshot(){
+  const subjects=Object.keys(SUBJECTS).map(k=>{const all=bySubject(k);
+    return {name:SUBJECTS[k].name,done:all.filter(i=>done[i.id]).length,total:all.length,remaining:all.filter(i=>!done[i.id]).map(i=>i.title)}});
+  return {subjects,done:subjects.reduce((a,x)=>a+x.done,0),total:subjects.reduce((a,x)=>a+x.total,0)};
+}
+function renderTotal(){
+  const sn=snapshot(),left=sn.total-sn.done,pct=sn.total?Math.round(sn.done/sn.total*100):0;
+  document.getElementById("total").innerHTML=`<div class="top"><b>期末總進度</b><span class="num"><strong>${sn.done}</strong> / ${sn.total} 項・${pct}%</span></div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${sn.total}" aria-valuenow="${sn.done}" aria-label="已完成 ${sn.done} 項"><i style="width:${pct}%"></i></div>
+    <span class="left">${left?`還有 ${left} 項沒寫完，加油！`:"全部完成了，太厲害了！"}</span>`;
+}
 function renderOverview(){
+  renderTotal();
   document.getElementById("overview").innerHTML=Object.keys(SUBJECTS).map(k=>{
     const all=bySubject(k),n=all.filter(i=>done[i.id]).length,nx=nextOf(k);
     if(!all.length) return `<button class="ov ${k}" data-jump="${k}"><div class="top"><h2>${SUBJECTS[k].name}</h2><span class="count">—</span></div><div class="meter" aria-hidden="true"><i style="width:0"></i></div><span class="hint">練習準備中</span></button>`;
@@ -301,6 +324,8 @@ function render(){
     </section>`}).join("");
   document.querySelectorAll(".check").forEach(b=>b.onclick=()=>{
     const id=b.dataset.id;if(done[id])delete done[id];else done[id]=true;saveDone();render();
+    const it=ITEMS.find(i=>i.id===id);
+    if(window.studyReport)studyReport({type:"check",id,title:it.title,subject:SUBJECTS[it.s].name,done:!!done[id],snapshot:snapshot()});
   });
 }
 
@@ -317,7 +342,7 @@ const resetArea=document.getElementById("resetArea");
 function bindReset(){
   document.getElementById("reset").onclick=()=>{
     resetArea.innerHTML=`<div class="confirm"><span>確定要清除所有打勾嗎？</span><button class="yes" id="yes">清除</button><button id="no">取消</button></div>`;
-    document.getElementById("yes").onclick=()=>{done={};saveDone();render();restore()};
+    document.getElementById("yes").onclick=()=>{done={};saveDone();render();restore();if(window.studyReport)studyReport({type:"check",title:"清除所有打勾",subject:"全部",done:false,snapshot:snapshot()})};
     document.getElementById("no").onclick=restore;
   };
 }
