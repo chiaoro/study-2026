@@ -349,6 +349,8 @@ function bindReset(){
 function restore(){resetArea.innerHTML=`<button class="reset" id="reset">清除所有打勾</button>`;bindReset()}
 bindReset();
 setFilter(filter);
+// 每天第一次打開就把目前進度送給家長（不用等孩子按）
+try{const t=new Date().toLocaleDateString("zh-TW");if(window.studyReport&&localStorage.getItem("final-sync-day")!==t){studyReport({type:"sync",snapshot:snapshot()});localStorage.setItem("final-sync-day",t)}}catch(e){}
 </script>
 </body>
 </html>

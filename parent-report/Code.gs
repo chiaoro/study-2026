@@ -14,10 +14,17 @@ var SHEET_OVERVIEW = "總覽";
 var SHEET_CHECK = "打勾紀錄";
 var SHEET_SCORE = "測驗成績";
 var REPORT_HOUR = 21; // 每天幾點寄 email
+// 試算表 ID（網址 /d/ 和 /edit 中間那段）。程式綁在試算表上時可留空。
+var SHEET_ID = "";
+
+function book_() {
+  return SpreadsheetApp.getActive() || SpreadsheetApp.openById(SHEET_ID);
+}
 
 // ── 第一次安裝時手動執行一次：建立分頁與每日 email 排程 ──
 function setup() {
-  var ss = SpreadsheetApp.getActive();
+  var ss = book_();
+  ss.setSpreadsheetTimeZone(TZ);
   sheet_(ss, SHEET_OVERVIEW, ["科目", "完成", "總數", "進度", "還沒寫的項目"]);
   sheet_(ss, SHEET_CHECK, ["時間", "科目", "項目", "動作", "當時總進度"]);
   sheet_(ss, SHEET_SCORE, ["時間", "網頁", "測驗", "版本／範圍", "答對", "題數", "正確率", "錯的題目"]);
@@ -43,7 +50,7 @@ function doPost(e) {
   lock.waitLock(10000);
   try {
     var d = JSON.parse(e.postData.contents);
-    var ss = SpreadsheetApp.getActive();
+    var ss = book_();
     var when = d.ts ? new Date(d.ts) : new Date();
     if (isNaN(when.getTime())) when = new Date();
     if (d.type === "check") {
@@ -53,6 +60,9 @@ function doPost(e) {
         (+snap.done || 0) + " / " + (+snap.total || 0)
       ]);
       writeOverview_(ss, snap, when);
+    } else if (d.type === "sync") {
+      // 每天第一次打開期末頁，送一次目前進度（孩子沒按也看得到）
+      writeOverview_(ss, d.snapshot || {}, when);
     } else if (d.type === "score") {
       var total = +d.total || 0, right = +d.score || 0;
       sheet_(ss, SHEET_SCORE, ["時間", "網頁", "測驗", "版本／範圍", "答對", "題數", "正確率", "錯的題目"]).appendRow([
@@ -90,7 +100,7 @@ function writeOverview_(ss, snap, when) {
 
 // ── 每天晚上寄進度 email ──
 function sendDailyReport() {
-  var ss = SpreadsheetApp.getActive();
+  var ss = book_();
   var today = Utilities.formatDate(new Date(), TZ, "yyyy/MM/dd");
   var isToday = function (v) { return v instanceof Date && Utilities.formatDate(v, TZ, "yyyy/MM/dd") === today; };
 

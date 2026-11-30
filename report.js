@@ -2,7 +2,7 @@
 // 部署 parent-report/Code.gs 後，把「網頁應用程式網址」（…/exec）貼到下面 ENDPOINT。
 // 沒網路時先存在這臺裝置，下次開網頁再補送。
 (function () {
-  var ENDPOINT = "";
+  var ENDPOINT = "https://script.google.com/macros/s/AKfycbzDHrMiki8aY8Z3dWFZAaZs9uokfWjuybQ46nSK0mcw4COG1aLrBUxv36cwThbZnsV1/exec";
   var QKEY = "report-queue-v1";
   function load() { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (e) { return []; } }
   function keep(q) { try { localStorage.setItem(QKEY, JSON.stringify(q.slice(-200))); } catch (e) {} }
