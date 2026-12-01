@@ -94,39 +94,61 @@ function writeOverview_(ss, snap, when) {
   rows.push(["全部", +snap.done || 0, +snap.total || 0,
     snap.total ? Math.round(snap.done / snap.total * 100) + "%" : "", ""]);
   rows.push(["最後更新", Utilities.formatDate(when, TZ, "M/d HH:mm"), "", "", ""]);
-  sh.getRange(2, 1, rows.length, 5).setValues(rows);
+  // 設成純文字，避免「0%」被轉成數字 0、「11/30 20:24」被轉成日期
+  var rg = sh.getRange(2, 1, rows.length, 5);
+  rg.setNumberFormat("@");
+  rg.setValues(rows.map(function (r) { return r.map(String); }));
   sh.autoResizeColumns(1, 4);
+}
+
+// 時間欄可能是日期，也可能是試算表的日期序號（數字），都轉成 Date
+function toDate_(v) {
+  if (v instanceof Date) return v;
+  if (typeof v === "number" && v > 30000) return new Date(Math.round((v - 25569) * 86400000) - 8 * 3600000); // 序號以台北時間計
+  return null;
 }
 
 // ── 每天晚上寄進度 email ──
 function sendDailyReport() {
   var ss = book_();
   var today = Utilities.formatDate(new Date(), TZ, "yyyy/MM/dd");
-  var isToday = function (v) { return v instanceof Date && Utilities.formatDate(v, TZ, "yyyy/MM/dd") === today; };
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "複習進度日報 " + today, buildReport_(ss, today));
+}
 
-  var checks = rows_(ss, SHEET_CHECK).filter(function (r) { return isToday(r[0]); });
-  var scores = rows_(ss, SHEET_SCORE).filter(function (r) { return isToday(r[0]); });
+// 不寄信，只把某一天的日報印在執行記錄（測試用）；day 例："2026/11/30"
+function previewReport(day) {
+  var ss = book_();
+  day = day || Utilities.formatDate(new Date(Date.now() - 86400000), TZ, "yyyy/MM/dd");
+  Logger.log(buildReport_(ss, day));
+}
+
+function buildReport_(ss, day) {
+  var isDay = function (v) { var d = toDate_(v); return d && Utilities.formatDate(d, TZ, "yyyy/MM/dd") === day; };
+  var hm = function (v) { return Utilities.formatDate(toDate_(v), TZ, "HH:mm"); };
+  var checks = rows_(ss, SHEET_CHECK).filter(function (r) { return isDay(r[0]); });
+  var scores = rows_(ss, SHEET_SCORE).filter(function (r) { return isDay(r[0]); });
   var ov = rows_(ss, SHEET_OVERVIEW);
+  var pct = function (v) { return typeof v === "number" && v <= 1 ? Math.round(v * 100) + "%" : String(v); };
 
-  var lines = ["今天（" + today + "）的複習進度", ""];
-  lines.push("【整體進度】");
-  if (!ov.length) lines.push("還沒有任何打勾紀錄。");
-  ov.forEach(function (r) {
-    if (r[0] === "最後更新") lines.push("（最後打勾：" + r[1] + "）");
-    else if (r[0] === "全部") lines.push("全部：" + r[1] + " / " + r[2] + "（" + r[3] + "）");
-    else lines.push(r[0] + "：" + r[1] + " / " + r[2] + (r[4] ? "　還沒寫：" + r[4] : "　✓ 全部完成"));
-  });
-  lines.push("", "【今天打勾】");
-  if (!checks.length) lines.push("今天沒有打勾。");
-  checks.forEach(function (r) { lines.push(Utilities.formatDate(r[0], TZ, "HH:mm") + "　" + r[1] + "　" + r[2] + "　" + r[3]); });
-  lines.push("", "【今天的測驗成績】");
+  var lines = [day + " 的複習進度", ""];
+  lines.push("【今天的測驗成績】");
   if (!scores.length) lines.push("今天沒有交卷紀錄。");
   scores.forEach(function (r) {
-    lines.push(Utilities.formatDate(r[0], TZ, "HH:mm") + "　" + r[2] + (r[3] ? "（" + r[3] + "）" : "") + "　" + r[4] + " / " + r[5] + "（" + r[6] + "）" + (r[7] ? "\n　　錯：" + r[7] : ""));
+    lines.push(hm(r[0]) + "　" + r[2] + (r[3] ? "（" + r[3] + "）" : "") + "　答對 " + r[4] + " / " + r[5] + "（" + pct(r[6]) + "）" + (r[7] ? "\n　　錯：" + r[7] : ""));
+  });
+  lines.push("", "【今天打勾】");
+  if (!checks.length) lines.push("今天沒有在期末頁打勾。");
+  checks.forEach(function (r) { lines.push(hm(r[0]) + "　" + r[1] + "　" + r[2] + "　" + r[3]); });
+  lines.push("", "【期末頁打勾進度】");
+  if (!ov.length) lines.push("還沒有任何打勾紀錄。");
+  ov.forEach(function (r) {
+    if (r[0] === "最後更新") lines.push("（期末頁最後同步：" + (r[1] instanceof Date ? Utilities.formatDate(r[1], TZ, "M/d HH:mm") : r[1]) + "）");
+    else if (r[0] === "全部") lines.push("全部：" + r[1] + " / " + r[2] + "（" + pct(r[3]) + "）");
+    else if (!Number(r[2])) lines.push(r[0] + "：練習準備中");
+    else lines.push(r[0] + "：" + r[1] + " / " + r[2] + (r[4] ? "　還沒寫：" + r[4] : "　✓ 全部完成"));
   });
   lines.push("", "試算表：" + ss.getUrl());
-
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "複習進度日報 " + today, lines.join("\n"));
+  return lines.join("\n");
 }
 
 function rows_(ss, name) {
