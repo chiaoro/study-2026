@@ -78,6 +78,14 @@ function doPost(e) {
   }
 }
 
+// ── 期末頁來問：孩子交過卷的測驗有哪些（用來自動打勾）。只回測驗名稱，不含分數 ──
+function doGet(e) {
+  var names = {};
+  rows_(book_(), SHEET_SCORE).forEach(function (r) { if (r[2]) names[String(r[2])] = 1; });
+  return ContentService.createTextOutput(JSON.stringify({ quizzes: Object.keys(names) }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
 // 只收短字串，避免亂送的資料塞爆試算表
 function s_(v, max) { return String(v == null ? "" : v).slice(0, max); }
 

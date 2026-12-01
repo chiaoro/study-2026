@@ -25,6 +25,13 @@
     if (!ENDPOINT) return;
     post(data).catch(function () { keep(load().concat([data])); });
   };
+  // 問試算表：孩子交過卷的測驗名稱（期末頁用來自動打勾）
+  window.studyDoneQuizzes = function () {
+    if (!ENDPOINT) return Promise.resolve([]);
+    return fetch(ENDPOINT).then(function (r) { return r.json(); })
+      .then(function (d) { return (d && d.quizzes) || []; })
+      .catch(function () { return []; });
+  };
   window.addEventListener("online", flush);
   setTimeout(flush, 1500);
 })();

@@ -349,6 +349,21 @@ function bindReset(){
 function restore(){resetArea.innerHTML=`<button class="reset" id="reset">清除所有打勾</button>`;bindReset()}
 bindReset();
 setFilter(filter);
+// 交過卷的測驗自動打勾：期末頁向家長試算表詢問交卷過的測驗名稱。
+// 每個項目只自動勾一次（記在 final-auto-v1），孩子之後自己取消就不再勾回去。
+const AUTO={"chi-lesson-quiz":"國語每課複習卷","chi-rhetoric":"修辭偵探社","eng-vocab":"六上英文期末單字","eng-quiz":"Unit 3・4 英文測驗",
+  "sci-drill":"自然期末刷題站","sci-exam":"自然期末模擬段考","sci-ws":"自然期末測驗券",
+  "soc-drill":"社會期末刷題站","soc-exam":"社會期末模擬段考","soc-ws":"社會期末測驗券"};
+if(window.studyDoneQuizzes) studyDoneQuizzes().then(names=>{
+  let applied=[];try{applied=JSON.parse(localStorage.getItem("final-auto-v1"))||[]}catch(e){}
+  const hit=Object.keys(AUTO).filter(id=>names.includes(AUTO[id])&&!applied.includes(id)&&ITEMS.some(i=>i.id===id));
+  if(!hit.length) return;
+  const newly=hit.filter(id=>!done[id]);
+  hit.forEach(id=>{done[id]=true;applied.push(id)});
+  saveDone();try{localStorage.setItem("final-auto-v1",JSON.stringify(applied))}catch(e){}
+  render();
+  newly.forEach(id=>{const it=ITEMS.find(i=>i.id===id);studyReport({type:"check",id,title:it.title+"（交卷自動打勾）",subject:SUBJECTS[it.s].name,done:true,snapshot:snapshot()})});
+});
 // 每天第一次打開就把目前進度送給家長（不用等孩子按）
 try{const t=new Date().toLocaleDateString("zh-TW");if(window.studyReport&&localStorage.getItem("final-sync-day")!==t){studyReport({type:"sync",snapshot:snapshot()});localStorage.setItem("final-sync-day",t)}}catch(e){}
 </script>
