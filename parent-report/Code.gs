@@ -65,10 +65,13 @@ function doPost(e) {
       writeOverview_(ss, d.snapshot || {}, when);
     } else if (d.type === "score") {
       var total = +d.total || 0, right = +d.score || 0;
-      sheet_(ss, SHEET_SCORE, ["時間", "網頁", "測驗", "版本／範圍", "答對", "題數", "正確率", "錯的題目"]).appendRow([
+      var ssh = sheet_(ss, SHEET_SCORE, ["時間", "網頁", "測驗", "版本／範圍", "答對", "題數", "正確率", "錯的題目"]);
+      ssh.appendRow([
         when, s_(d.page, 40), s_(d.quiz, 40), s_(d.label, 40), right, total,
-        total ? Math.round(right / total * 100) + "%" : "", s_((d.wrong || []).join("、"), 500)
+        "", s_((d.wrong || []).join("、"), 500)
       ]);
+      // 正確率用純文字寫，避免「91%」被試算表轉成 0.91
+      ssh.getRange(ssh.getLastRow(), 7).setNumberFormat("@").setValue(total ? Math.round(right / total * 100) + "%" : "");
     }
     return ContentService.createTextOutput("ok");
   } catch (err) {
@@ -113,40 +116,70 @@ function writeOverview_(ss, snap, when) {
 function toDate_(v) {
   if (v instanceof Date) return v;
   if (typeof v === "number" && v > 30000) return new Date(Math.round((v - 25569) * 86400000) - 8 * 3600000); // 序號以台北時間計
+  // 被存成文字的「2026/12/05 17:15:27」也認得（以台北時間計）
+  var m = String(v).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0) - 8, +(m[5] || 0), +(m[6] || 0)));
   return null;
 }
 
 // ── 每天晚上寄進度 email ──
+// 日報列出「上次寄信之後新進試算表的紀錄」，不只看今天日期：
+// claude.ai 測驗成績常在隔天早上才匯入、晚上 9 點後寫的也會在下一封補上，不會漏掉。
+var PROP_SCORE = "reportedScoreRow", PROP_CHECK = "reportedCheckRow";
+
 function sendDailyReport() {
   var ss = book_();
   var today = Utilities.formatDate(new Date(), TZ, "yyyy/MM/dd");
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "複習進度日報 " + today, buildReport_(ss, today));
+  var props = PropertiesService.getScriptProperties();
+  var since = { score: props.getProperty(PROP_SCORE), check: props.getProperty(PROP_CHECK) };
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "複習進度日報 " + today, buildReport_(ss, today, since));
+  props.setProperty(PROP_SCORE, String(lastRow_(ss, SHEET_SCORE)));
+  props.setProperty(PROP_CHECK, String(lastRow_(ss, SHEET_CHECK)));
 }
 
-// 不寄信，只把某一天的日報印在執行記錄（測試用）；day 例："2026/11/30"
-function previewReport(day) {
+// 不寄信、不改記號，只把下一封日報的內容印在執行記錄（測試用）
+function previewReport() {
   var ss = book_();
-  day = day || Utilities.formatDate(new Date(Date.now() - 86400000), TZ, "yyyy/MM/dd");
-  Logger.log(buildReport_(ss, day));
+  var today = Utilities.formatDate(new Date(), TZ, "yyyy/MM/dd");
+  var props = PropertiesService.getScriptProperties();
+  Logger.log(buildReport_(ss, today, { score: props.getProperty(PROP_SCORE), check: props.getProperty(PROP_CHECK) }));
 }
 
-function buildReport_(ss, day) {
-  var isDay = function (v) { var d = toDate_(v); return d && Utilities.formatDate(d, TZ, "yyyy/MM/dd") === day; };
-  var hm = function (v) { return Utilities.formatDate(toDate_(v), TZ, "HH:mm"); };
-  var checks = rows_(ss, SHEET_CHECK).filter(function (r) { return isDay(r[0]); });
-  var scores = rows_(ss, SHEET_SCORE).filter(function (r) { return isDay(r[0]); });
-  var ov = rows_(ss, SHEET_OVERVIEW);
-  var pct = function (v) { return typeof v === "number" && v <= 1 ? Math.round(v * 100) + "%" : String(v); };
+function lastRow_(ss, name) { var sh = ss.getSheetByName(name); return sh ? sh.getLastRow() : 1; }
 
-  var lines = [day + " 的複習進度", ""];
-  lines.push("【今天的測驗成績】");
-  if (!scores.length) lines.push("今天沒有交卷紀錄。");
+// since.score / since.check：上次寄信時那個分頁的最後一列；還沒寄過（空的）就補列最近 7 天
+function buildReport_(ss, day, since) {
+  var weekAgo = Utilities.formatDate(new Date(Date.now() - 7 * 86400000), TZ, "yyyy/MM/dd");
+  var pick = function (name, mark) {
+    var all = rows_(ss, name, true);
+    return all.filter(function (x) {
+      if (mark) return x.row > +mark;
+      var d = toDate_(x.r[0]); return d && Utilities.formatDate(d, TZ, "yyyy/MM/dd") >= weekAgo;
+    }).map(function (x) { return x.r; }).sort(function (a, b) { return (toDate_(a[0]) || 0) - (toDate_(b[0]) || 0); });
+  };
+  var when = function (v) {
+    var d = toDate_(v); if (!d) return "";
+    var dd = Utilities.formatDate(d, TZ, "yyyy/MM/dd");
+    return (dd === day ? "" : Utilities.formatDate(d, TZ, "M/d") + " ") + Utilities.formatDate(d, TZ, "HH:mm");
+  };
+  var checks = pick(SHEET_CHECK, since && since.check);
+  var scores = pick(SHEET_SCORE, since && since.score);
+  var ov = rows_(ss, SHEET_OVERVIEW);
+  var pct = function (v) {
+    var s = String(v).trim(), n = Number(s);
+    if (s !== "" && !isNaN(n) && n <= 1) return Math.round(n * 100) + "%";
+    return s;
+  };
+
+  var lines = [day + " 的複習進度", "（列出上次日報之後新增的紀錄；不是今天寫的會標日期）", ""];
+  lines.push("【測驗成績】");
+  if (!scores.length) lines.push("上次日報之後沒有新的交卷紀錄。");
   scores.forEach(function (r) {
-    lines.push(hm(r[0]) + "　" + r[2] + (r[3] ? "（" + r[3] + "）" : "") + "　答對 " + r[4] + " / " + r[5] + "（" + pct(r[6]) + "）" + (r[7] ? "\n　　錯：" + r[7] : ""));
+    lines.push(when(r[0]) + "　" + r[2] + (r[3] ? "（" + r[3] + "）" : "") + "　答對 " + r[4] + " / " + r[5] + "（" + pct(r[6]) + "）" + (r[7] ? "\n　　錯：" + r[7] : ""));
   });
-  lines.push("", "【今天打勾】");
-  if (!checks.length) lines.push("今天沒有在期末頁打勾。");
-  checks.forEach(function (r) { lines.push(hm(r[0]) + "　" + r[1] + "　" + r[2] + "　" + r[3]); });
+  lines.push("", "【期末頁打勾】");
+  if (!checks.length) lines.push("上次日報之後沒有在期末頁打勾。");
+  checks.forEach(function (r) { lines.push(when(r[0]) + "　" + r[1] + "　" + r[2] + "　" + r[3]); });
   lines.push("", "【期末頁打勾進度】");
   if (!ov.length) lines.push("還沒有任何打勾紀錄。");
   ov.forEach(function (r) {
@@ -159,8 +192,12 @@ function buildReport_(ss, day) {
   return lines.join("\n");
 }
 
-function rows_(ss, name) {
+// withRow=true 時回傳 {row: 試算表列號, r: 該列資料}
+function rows_(ss, name, withRow) {
   var sh = ss.getSheetByName(name);
   if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues().filter(function (r) { return r[0] !== ""; });
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues();
+  var out = [];
+  vals.forEach(function (r, i) { if (r[0] !== "") out.push(withRow ? { row: i + 2, r: r } : r); });
+  return out;
 }
