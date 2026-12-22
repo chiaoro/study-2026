@@ -228,6 +228,9 @@ const ITEMS=[
   {id:"hea-exam",stage:"quiz",s:"hea",title:"健康期末模擬段考",url:"https://claude.ai/artifact/Q5iM8qAjJcpCS4QLLk7yn3",src:"Claude",
    units:[["範圍","勇闖飲食島（飲食習慣、熱量、六大類、飲食文化、永續）；守護青春（性別暴力防治、身體自主權、網路霸凌、愛滋病）"],["考法","一般版、進階版各 50 題（是非、選擇、填空），一題一題作答，滿分 100 分"]],
    tags:["每次抽新題","錯題本","只重考錯題"]},
+  {id:"hea-ws",stage:"extra",step:"寫練習卷",tip:"一回一個主題，一題一題作答，交卷後把錯的訂正好",s:"hea",title:"健康分回練習卷",url:"https://claude.ai/artifact/KuUTXk7NCPjDaeNSfYoAXi",src:"Claude",
+   units:[["回次","第 1～6 回勇闖飲食島（含單元總複習）、第 7～10 回守護青春（含單元總複習）"],["說明","依課本自編的練習卷，不是學校發的測驗券"]],
+   tags:["10 回 152 題","一題一題作答","訂正錯題"]},
   {id:"sci-exam",stage:"quiz",s:"sci",title:"自然期末模擬段考",url:"https://claude.ai/artifact/5TtfZR8L1EdhA9JVAi8jbs",src:"Claude",
    units:[["範圍","動物的運動與分類、呼吸與器官系統、仿生；指北針與地磁、電磁鐵、電磁波"],["考法","一般版、進階版各 50 題（是非、選擇、填空），整份寫完才交卷"]],
    tags:["每次抽新題","錯題本","只重考錯題"]},
@@ -361,7 +364,7 @@ setFilter(filter);
 // 交過卷的測驗自動打勾：期末頁向家長試算表詢問交卷過的測驗名稱。
 // 每個項目只自動勾一次（記在 final-auto-v1），孩子之後自己取消就不再勾回去。
 const AUTO={"chi-lesson-quiz":"國語每課複習卷","chi-rhetoric":"修辭偵探社","eng-vocab":"六上英文期末單字","eng-quiz":"Unit 3・4 英文測驗",
-  "sci-drill":"自然期末刷題站","hea-drill":"健康期末刷題站","hea-exam":"健康期末模擬段考","sci-exam":"自然期末模擬段考","sci-ws":"自然期末測驗券",
+  "sci-drill":"自然期末刷題站","hea-drill":"健康期末刷題站","hea-exam":"健康期末模擬段考","hea-ws":"健康分回練習卷","sci-exam":"自然期末模擬段考","sci-ws":"自然期末測驗券",
   "soc-drill":"社會期末刷題站","soc-exam":"社會期末模擬段考","soc-ws":"社會期末測驗券"};
 if(window.studyDoneQuizzes) studyDoneQuizzes().then(names=>{
   let applied=[];try{applied=JSON.parse(localStorage.getItem("final-auto-v1"))||[]}catch(e){}
